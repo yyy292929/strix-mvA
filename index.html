@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>STRIX RECRUIT - Beyond the Frame</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Play', 'Noto Sans JP', 'sans-serif'],
+                        play: ['Play', 'sans-serif']
+                    },
+                    keyframes: {
+                        scrollLine: {
+                            '0%': { transform: 'translateY(-100%)' },
+                            '100%': { transform: 'translateY(200%)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- GSAP -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@700;900&family=Play:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            margin: 0;
+            background-color: #0F1766;
+            color: #fff;
+            overflow-x: hidden;
+            font-family: 'Play', 'Noto Sans JP', sans-serif;
+            cursor: none; 
+        }
+
+        .preserve-3d {
+            transform-style: preserve-3d;
+        }
+
+        /* 花風テクノ適用クラス（ローカルフォント用フォールバック） */
+        .font-kafu {
+            font-family: "FOT-KafuTechno Std", "FOT-KafuTechno Pro", "花風テクノ", "KafuTechno", sans-serif !important;
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none; 
+        }
+
+        #mv-ui {
+            position: fixed;
+            inset: 0;
+            z-index: 40; 
+            pointer-events: none; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            perspective: 2000px;
+        }
+
+        .char-wrapper {
+            position: relative;
+            display: inline-block;
+            transform-style: preserve-3d;
+            will-change: transform;
+        }
+
+        /* テキストフォールバック用のスタイル */
+        .char-main-text {
+            display: inline-block;
+            background: linear-gradient(to bottom, #ffffff 20%, #f0f9ff 60%, #7dd3fc 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            z-index: 10;
+            position: relative;
+            text-shadow: 0 0 25px rgba(34, 211, 238, 0.6);
+            padding-right: 0.15em; 
+            margin-right: -0.15em; 
+            line-height: 1.2;
+        }
+
+        .char-main-text.is-waku-text {
+            color: #cffafe;
+            -webkit-text-fill-color: #cffafe;
+            text-shadow: 0 0 25px #00ffff;
+            z-index: 10;
+        }
+
+        .char-rgb-red, .char-rgb-cyan {
+            position: absolute;
+            inset: 0;
+            mix-blend-mode: screen;
+            z-index: 5;
+            pointer-events: none;
+            padding-right: 0.15em; 
+            margin-right: -0.15em;
+            line-height: 1.2;
+        }
+        .char-rgb-red { color: #ff007f; }
+        .char-rgb-cyan { color: #00ffff; }
+
+        .waku-frame {
+            position: absolute;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.8;
+        }
+
+        .cta-container {
+            position: absolute;
+            bottom: 14%; 
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100; 
+            pointer-events: auto;
+        }
+
+        .cta-button {
+            pointer-events: auto; 
+            font-family: 'Play', sans-serif;
+        }
+
+        .glitch-btn {
+            position: relative;
+            clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
+            /* 黒の透過とブラー効果でクリアな質感に変更 */
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            box-shadow: inset 0 0 0 1px rgba(0, 255, 255, 0.5); 
+            transition: all 0.3s ease;
+        }
+
+        .glitch-btn:hover {
+            background: rgba(0, 0, 0, 0.7);
+            box-shadow: inset 0 0 0 1px rgba(0, 255, 255, 0.9), 0 0 20px rgba(0, 255, 255, 0.4);
+        }
+
+        .glitch-btn::before,
+        .glitch-btn::after {
+            content: attr(data-text);
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.8); /* グリッチ背景も黒ベースに変更 */
+            color: #fff;
+            opacity: 0;
+            z-index: 20;
+            pointer-events: none;
+            letter-spacing: 0.2em;
+            font-weight: bold;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
+        }
+
+        .glitch-btn::before {
+            left: 3px;
+            text-shadow: -2px 0 #ff007f;
+            box-shadow: inset 0 0 0 1px #ff007f; 
+            animation: glitch-anim-1 2s infinite linear alternate-reverse;
+        }
+
+        .glitch-btn::after {
+            left: -3px;
+            text-shadow: -2px 0 #00ffff;
+            box-shadow: inset 0 0 0 1px #00ffff;
+            animation: glitch-anim-2 1.5s infinite linear alternate-reverse;
+        }
+
+        .glitch-btn:hover::before {
+            animation: glitch-hover-1 0.3s infinite linear alternate-reverse;
+        }
+        .glitch-btn:hover::after {
+            animation: glitch-hover-2 0.3s infinite linear alternate-reverse;
+        }
+
+        @keyframes glitch-anim-1 {
+            0% { clip-path: inset(20% 0 80% 0); opacity: 1; transform: translate(-2px, 1px); }
+            4% { clip-path: inset(50% 0 10% 0); opacity: 1; transform: translate(2px, -1px); }
+            8% { clip-path: inset(10% 0 50% 0); opacity: 1; transform: translate(-2px, 2px); }
+            12% { opacity: 0; }
+            100% { opacity: 0; }
+        }
+
+        @keyframes glitch-anim-2 {
+            0% { clip-path: inset(10% 0 60% 0); opacity: 1; transform: translate(2px, 1px); }
+            4% { clip-path: inset(80% 0 5% 0); opacity: 1; transform: translate(-2px, -2px); }
+            8% { clip-path: inset(40% 0 30% 0); opacity: 1; transform: translate(2px, 2px); }
+            12% { opacity: 0; }
+            100% { opacity: 0; }
+        }
+
+        @keyframes glitch-hover-1 {
+            0% { clip-path: inset(20% 0 80% 0); opacity: 1; transform: translate(-3px, 1px); }
+            20% { clip-path: inset(60% 0 10% 0); opacity: 1; transform: translate(3px, -2px); }
+            40% { clip-path: inset(10% 0 50% 0); opacity: 1; transform: translate(-3px, 2px); }
+            60% { clip-path: inset(80% 0 5% 0); opacity: 1; transform: translate(3px, -1px); }
+            80% { clip-path: inset(30% 0 40% 0); opacity: 1; transform: translate(-2px, 3px); }
+            100% { clip-path: inset(50% 0 30% 0); opacity: 1; transform: translate(2px, -2px); }
+        }
+
+        @keyframes glitch-hover-2 {
+            0% { clip-path: inset(10% 0 60% 0); opacity: 1; transform: translate(3px, 1px); }
+            20% { clip-path: inset(80% 0 5% 0); opacity: 1; transform: translate(-3px, -2px); }
+            40% { clip-path: inset(40% 0 30% 0); opacity: 1; transform: translate(3px, 2px); }
+            60% { clip-path: inset(5% 0 80% 0); opacity: 1; transform: translate(-3px, -1px); }
+            80% { clip-path: inset(60% 0 10% 0); opacity: 1; transform: translate(2px, 3px); }
+            100% { clip-path: inset(20% 0 50% 0); opacity: 1; transform: translate(-2px, -2px); }
+        }
+
+        #cursor {
+            position: fixed;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 200;
+            transform: translate(-50%, -50%);
+            mix-blend-mode: screen;
+        }
+
+        .vignette {
+            position: fixed;
+            inset: 0;
+            box-shadow: inset 0 0 200px rgba(0,0,0,0.9);
+            pointer-events: none;
+            z-index: 5;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- カスタムカーソル -->
+    <div id="cursor">
+        <div class="relative flex items-center justify-center">
+            <div class="absolute w-[60px] h-[1px] bg-cyan-400/50"></div>
+            <div class="absolute w-[1px] h-[60px] bg-cyan-400/50"></div>
+            <div class="w-2 h-2 bg-white rounded-full shadow-[0_0_10px_#fff]"></div>
+            <div class="absolute w-8 h-8 border border-cyan-400 rounded-full animate-ping opacity-60"></div>
+        </div>
+    </div>
+
+    <!-- 3D背景レイヤー -->
+    <div id="canvas-container"></div>
+    <div class="vignette"></div>
+
+    <!-- ヘッダー（グローバルナビゲーション） -->
+    <header id="global-header" class="fixed top-0 left-0 w-full px-6 py-5 md:px-10 md:py-6 z-[200] flex justify-between items-center pointer-events-auto transition-transform duration-500">
+        <!-- STRIX ロゴ (JSでSVGが動的に挿入されます) -->
+        <a href="#" class="block hover:opacity-80 transition drop-shadow-[0_0_10px_rgba(255,255,255,0.3)]" id="logo-container">
+            <span class="text-white font-play font-bold text-2xl tracking-widest">STRIX</span>
+        </a>
+        
+        <!-- ナビゲーション -->
+        <nav class="hidden md:flex items-center gap-8 text-xs md:text-sm font-bold font-play tracking-widest text-[#BCF7FF] drop-shadow-md">
+            <a href="#" class="hover:text-white transition">3分で分かるSTRIX</a>
+            <a href="#" class="hover:text-white transition">プロジェクトストーリー</a>
+            <a href="#" class="hover:text-white transition">職種を選ぶ</a>
+            <a href="#" class="border border-[#BCF7FF] rounded-full px-6 py-2.5 hover:bg-[#BCF7FF] hover:text-[#0F1766] transition flex items-center gap-2 backdrop-blur-sm ml-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>
+                </svg>
+                カジュアル面談
+            </a>
+        </nav>
+    </header>
+
+    <!-- HTML UIレイヤー (MV固定部) -->
+    <div id="mv-ui">
+        <div id="scene" class="preserve-3d flex items-center justify-center w-full h-full relative -mt-12 md:-mt-[5vw]">
+            
+            <!-- メインタイポグラフィ群 -->
+            <div id="typography" class="preserve-3d flex flex-col items-center">
+                
+                <!-- サブテキスト (わくわくで) -->
+                <div id="subtext-container" class="mb-5 md:mb-[1.5vw] preserve-3d flex items-center justify-center">
+                    <!-- JSで動的に生成 -->
+                </div>
+
+                <!-- メインテキスト (枠をこえろ) -->
+                <div id="main-text" class="preserve-3d flex items-center justify-center py-2 md:py-[1vw]">
+                    <!-- JSで動的に生成 -->
+                </div>
+
+                <!-- 英語サブテキスト -->
+                <div id="english-subtext" class="mt-4 md:mt-[1.5vw] preserve-3d">
+                    <span class="text-[clamp(10px,1.2vw,24px)] font-bold tracking-[0.7em] md:tracking-[1em] text-cyan-200 opacity-90 uppercase block drop-shadow-[0_0_10px_#00ffff] font-play ml-[1em]">
+                        BREAK THE FRAME WITH A SPARK
+                    </span>
+                </div>
+
+                <!-- エネルギーライン -->
+                <div id="energy-line" class="h-[1px] mt-8 md:mt-[2.5vw] bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_30px_#00ffff]"></div>
+            </div>
+
+            <!-- 固定配置のボタン -->
+            <div class="cta-container">
+                <div class="relative group inline-block cyber-btn-wrapper">
+                    <div class="absolute -top-1 -left-1 w-3 h-3 border-t-2 border-l-2 border-cyan-400 opacity-60 group-hover:opacity-100 group-hover:-translate-x-1 group-hover:-translate-y-1 transition-all duration-300 pointer-events-none"></div>
+                    <div class="absolute -top-1 -right-1 w-3 h-3 border-t-2 border-r-2 border-cyan-400 opacity-60 group-hover:opacity-100 group-hover:translate-x-1 group-hover:-translate-y-1 transition-all duration-300 pointer-events-none"></div>
+                    <div class="absolute -bottom-1 -left-1 w-3 h-3 border-b-2 border-l-2 border-cyan-400 opacity-60 group-hover:opacity-100 group-hover:-translate-x-1 group-hover:translate-y-1 transition-all duration-300 pointer-events-none"></div>
+                    <div class="absolute -bottom-1 -right-1 w-3 h-3 border-b-2 border-r-2 border-cyan-400 opacity-60 group-hover:opacity-100 group-hover:translate-x-1 group-hover:translate-y-1 transition-all duration-300 pointer-events-none"></div>
+
+                    <div class="absolute -top-3 left-1/2 -translate-x-1/2 w-8 h-[2px] bg-cyan-400/30 group-hover:bg-cyan-400/80 transition-colors duration-300 pointer-events-none"></div>
+                    <div class="absolute -bottom-3 left-1/2 -translate-x-1/2 w-8 h-[2px] bg-cyan-400/30 group-hover:bg-cyan-400/80 transition-colors duration-300 pointer-events-none"></div>
+
+                    <button class="cta-button glitch-btn inline-flex items-center justify-center gap-3 px-10 py-4 text-white font-bold tracking-[0.2em] uppercase relative z-10" id="trigger-btn" data-text="BREAK THE FRAME">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="relative z-10 group-hover:text-[#ff007f] transition-colors duration-200">
+                            <path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/>
+                            <path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/>
+                            <path d="M12 2v2"/><path d="M12 20v2"/>
+                            <path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>
+                            <path d="M2 12h2"/><path d="M20 12h2"/>
+                            <path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+                        </svg>
+                        <span class="relative z-10 text-[0.8rem] md:text-[0.9rem] transition-colors duration-200">Break the frame</span>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- HUD装飾 & SCROLLインジケーター -->
+        <div class="absolute inset-0 pointer-events-none hud-elements">
+            <div class="absolute bottom-4 left-1/2 -translate-x-1/2 flex flex-col items-center opacity-80" id="scroll-indicator">
+                <span class="font-play text-xs tracking-widest text-cyan-400 mb-2">SCROLL</span>
+                <div class="w-[1px] h-8 md:h-10 bg-cyan-900 overflow-hidden relative">
+                    <div class="absolute top-0 left-0 w-full h-1/2 bg-cyan-400 animate-[scrollLine_1.5s_ease-in-out_infinite]"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- コンテンツ領域 -->
+    <div class="relative z-50 w-full pointer-events-none">
+        <div id="mv-trigger" class="w-full h-[100vh] pointer-events-none"></div>
+        <div id="main-content-wrapper" class="w-full relative pointer-events-none">
+            <div id="main-content" class="w-full bg-white text-gray-900 rounded-t-[3rem] shadow-[0_-30px_80px_rgba(0,0,0,0.8)] min-h-screen origin-top pointer-events-auto">
+                <div class="max-w-5xl mx-auto px-6 pt-24 pb-32">
+                    <section class="mb-32 text-center">
+                        <h2 class="text-3xl md:text-4xl font-black mb-10 tracking-widest italic">3分で分かる<span class="text-[#1B2BA8] font-play">STRIX</span></h2>
+                        <div class="aspect-video bg-gray-200 rounded-xl flex flex-col items-center justify-center p-8 shadow-inner border border-gray-300 relative overflow-hidden group cursor-pointer">
+                            <div class="absolute inset-0 bg-black/5 group-hover:bg-black/0 transition duration-300"></div>
+                            <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-lg mb-4 group-hover:scale-110 transition duration-300">
+                                <div class="w-0 h-0 border-t-8 border-t-transparent border-l-12 border-l-[#1B2BA8] border-b-8 border-b-transparent ml-1"></div>
+                            </div>
+                            <p class="text-xl font-bold mb-4">株式会社ストリクスへようこそ！</p>
+                        </div>
+                    </section>
+                </div>
+                <footer class="bg-gray-900 text-white py-12 text-center text-sm">
+                    <p class="font-play">&copy; 2025 STRIX Inc. All Rights Reserved.</p>
+                </footer>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        // =========================================================================
+        // ▼▼▼ ここに各SVGファイルの中身（ソースコード）をコピペしてください ▼▼▼
+        // =========================================================================
+        // 各SVGファイルをテキストエディタで開き、<svg>から</svg>までを ` ` の中に貼り付けます。
+        // これにより、GitHubなどに1ファイルだけアップロードすれば全て表示されます！
+        
+        const svgAssets = {
+            'logo': ``, // strix_logo.svg の中身をここに
+            'わ': ``, // わ.svg の中身をここに
+            'く': ``, // く.svg の中身をここに
+            'で': ``, // で.svg の中身をここに
+            '枠': ``, // 枠.svg の中身をここに
+            'を': ``, // を.svg の中身をここに
+            'こ': ``, // こ.svg の中身をここに
+            'え': ``, // え.svg の中身をここに
+            'ろ': ``, // ろ.svg の中身をここに
+        };
+        // =========================================================================
+
+        // SVGを安全にBase64画像に変換するヘルパー関数
+        function encodeSvg(svgString) {
+            let cleanSvg = svgString.replace(/[\r\n]+/g, ' ').trim();
+            return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(cleanSvg)));
+        }
+
+        const subtextContainer = document.getElementById('subtext-container');
+        const mainTextContainer = document.getElementById('main-text');
+
+        // 文字要素を生成する関数（SVGが貼られていれば完全版、なければテキストでフォールバック）
+        function createCharElement(char, isSubtext) {
+            const rawSvg = svgAssets[char];
+            const wrapper = document.createElement('div');
+            
+            if (rawSvg && rawSvg.includes('<svg')) {
+                // 【SVG完全版モード】
+                const svgBase64 = encodeSvg(rawSvg);
+                const maskStyle = `-webkit-mask-image: url('${svgBase64}'); mask-image: url('${svgBase64}'); -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: center; mask-position: center;`;
+                
+                const sizeClass = isSubtext ? 'w-[2rem] h-[2rem] md:w-[clamp(2.5rem,4vw,6rem)] md:h-[clamp(2.5rem,4vw,6rem)]' : 'w-[4rem] h-[4rem] sm:w-[5rem] sm:h-[5rem] md:w-[clamp(7.5rem,10.5vw,16rem)] md:h-[clamp(7.5rem,10.5vw,16rem)]';
+                wrapper.className = `char-wrapper relative flex items-center justify-center ${sizeClass} mx-1 md:mx-[0.5vw]`;
+                
+                let mainColorStyle = '';
+                if (isSubtext) {
+                    mainColorStyle = 'background-color: #cffafe; filter: drop-shadow(0 0 15px rgba(0,255,255,0.8));'; 
+                } else if (char === '枠') {
+                    mainColorStyle = 'background-color: #cffafe; filter: drop-shadow(0 0 25px #00ffff);'; 
+                } else {
+                    mainColorStyle = 'background-image: linear-gradient(to bottom, #ffffff 20%, #f0f9ff 60%, #7dd3fc 100%); filter: drop-shadow(0 0 25px rgba(34, 211, 238, 0.6));'; 
+                }
+
+                // vwベースで装飾枠を配置
+                const wakuFrame = (!isSubtext && char === '枠') ? `
+                    <div class="waku-frame -inset-2 md:-inset-[1.5vw] absolute z-0 pointer-events-none opacity-80">
+                        <div class="absolute top-0 left-0 w-4 h-4 md:w-[2.5vw] md:h-[2.5vw] border-t-2 border-l-2 md:border-t-4 md:border-l-4 border-white drop-shadow-[0_0_8px_#fff]"></div>
+                        <div class="absolute top-0 right-0 w-4 h-4 md:w-[2.5vw] md:h-[2.5vw] border-t-2 border-r-2 md:border-t-4 md:border-r-4 border-white drop-shadow-[0_0_8px_#fff]"></div>
+                        <div class="absolute bottom-0 left-0 w-4 h-4 md:w-[2.5vw] md:h-[2.5vw] border-b-2 border-l-2 md:border-b-4 md:border-l-4 border-white drop-shadow-[0_0_8px_#fff]"></div>
+                        <div class="absolute bottom-0 right-0 w-4 h-4 md:w-[2.5vw] md:h-[2.5vw] border-b-2 border-r-2 md:border-b-4 md:border-r-4 border-white drop-shadow-[0_0_8px_#fff]"></div>
+                    </div>
+                ` : '';
+
+                wrapper.innerHTML = `
+                    ${wakuFrame}
+                    <div class="char-rgb-red absolute inset-0 bg-[#ff007f] mix-blend-screen" style="${maskStyle}"></div>
+                    <div class="char-rgb-cyan absolute inset-0 bg-[#00ffff] mix-blend-screen" style="${maskStyle}"></div>
+                    <div class="char-main relative z-10 w-full h-full" style="${maskStyle} ${mainColorStyle}"></div>
+                `;
+            } else {
+                // 【テキスト・フォールバックモード】
+                wrapper.className = 'char-wrapper mx-1 md:mx-[0.5vw] relative flex items-center justify-center';
+                if (isSubtext) {
+                    wrapper.innerHTML = `<span class="char-main font-kafu font-bold text-[clamp(1.5rem,3vw,4.5rem)] text-cyan-100 drop-shadow-[0_0_15px_rgba(0,255,255,0.8)] tracking-widest">${char}</span>`;
+                } else {
+                    const isWaku = char === '枠';
+                    const mainClass = `char-main char-main-text font-kafu font-bold text-6xl sm:text-[5rem] md:text-[clamp(7.5rem,9.5vw,15rem)] ${isWaku ? 'is-waku-text' : ''}`;
+                    const rgbClass = `font-kafu font-bold text-6xl sm:text-[5rem] md:text-[clamp(7.5rem,9.5vw,15rem)]`;
+                    
+                    // vwベースで装飾枠を配置
+                    const wakuFrame = isWaku ? `
+                        <div class="waku-frame -inset-2 md:-inset-[1.5vw]">
+                            <div class="absolute top-0 left-0 w-4 h-4 md:w-[2.5vw] md:h-[2.5vw] border-t-2 border-l-2 md:border-t-4 md:border-l-4 border-white drop-shadow-[0_0_8px_#fff]"></div>
+                            <div class="absolute top-0 right-0 w-4 h-4 md:w-[2.5vw] md:h-[2.5vw] border-t-2 border-r-2 md:border-t-4 md:border-r-4 border-white drop-shadow-[0_0_8px_#fff]"></div>
+                            <div class="absolute bottom-0 left-0 w-4 h-4 md:w-[2.5vw] md:h-[2.5vw] border-b-2 border-l-2 md:border-b-4 md:border-l-4 border-white drop-shadow-[0_0_8px_#fff]"></div>
+                            <div class="absolute bottom-0 right-0 w-4 h-4 md:w-[2.5vw] md:h-[2.5vw] border-b-2 border-r-2 md:border-b-4 md:border-r-4 border-white drop-shadow-[0_0_8px_#fff]"></div>
+                        </div>
+                    ` : '';
+
+                    wrapper.innerHTML = `
+                        ${wakuFrame}
+                        <span class="char-rgb-red ${rgbClass} flex items-center justify-center">${char}</span>
+                        <span class="char-rgb-cyan ${rgbClass} flex items-center justify-center">${char}</span>
+                        <span class="${mainClass} flex items-center justify-center">${char}</span>
+                    `;
+                }
+            }
+            return wrapper;
+        }
+
+        // ロゴとファビコンの反映
+        const logoSvg = svgAssets['logo'];
+        if (logoSvg && logoSvg.includes('<svg')) {
+            const logoBase64 = encodeSvg(logoSvg);
+            // ヘッダーロゴの挿入
+            document.getElementById('logo-container').innerHTML = `<img src="${logoBase64}" alt="STRIX" class="h-6 md:h-8 object-contain">`;
+            
+            // ファビコン（タブのアイコン）の動的設定
+            const link = document.createElement('link');
+            link.rel = 'icon';
+            link.type = 'image/svg+xml';
+            link.href = logoBase64;
+            document.head.appendChild(link);
+        }
+
+        // タイポグラフィの生成
+        ['わ', 'く', 'わ', 'く', 'で'].forEach(char => subtextContainer.appendChild(createCharElement(char, true)));
+        ['枠', 'を', 'こ', 'え', 'ろ'].forEach(char => mainTextContainer.appendChild(createCharElement(char, false)));
+
+        const charWrappers = document.querySelectorAll('.char-wrapper');
+
+
+        // ==========================================
+        // GSAP ScrollTrigger & Three.js 
+        // ==========================================
+        gsap.registerPlugin(ScrollTrigger);
+
+        const state = { mouseX: 0, mouseY: 0, smoothX: 0, smoothY: 0, width: window.innerWidth, height: window.innerHeight };
+        let isExploding = false;
+        
+        // 変数を確実にグローバルスコープで定義
+        let targetCameraX = 0, targetCameraY = 0; 
+        let targetCameraZ = 8, parallaxStrength = 1; 
+
+        const cursor = document.getElementById('cursor');
+        const typography = document.getElementById('typography');
+        const englishSubtext = document.getElementById('english-subtext'); 
+        const energyLine = document.getElementById('energy-line');
+        const btn = document.getElementById('trigger-btn');
+        const globalHeader = document.getElementById('global-header');
+
+        window.addEventListener('mousemove', (e) => {
+            state.mouseX = (e.clientX / state.width) - 0.5; state.mouseY = (e.clientY / state.height) - 0.5;
+            gsap.to(cursor, { x: e.clientX, y: e.clientY, duration: 0.1, ease: "power2.out" });
+            targetCameraX = (e.clientX / window.innerWidth) * 2 - 1; targetCameraY = -(e.clientY / window.innerHeight) * 2 + 1;
+        });
+
+        window.addEventListener('resize', () => {
+            state.width = window.innerWidth; state.height = window.innerHeight;
+            camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        ScrollTrigger.create({
+            trigger: "#mv-trigger", start: "top top", end: "bottom top", scrub: 1, 
+            onUpdate: (self) => {
+                const p = self.progress; 
+                parallaxStrength = Math.max(1 - (p * 5), 0); 
+                targetCameraZ = 8 - (p * 300); 
+                camera.fov = 75 + (p * 45); camera.updateProjectionMatrix();
+                gsap.set('#mv-ui', { opacity: 1 - (p * 2.5), scale: 1 + (p * 10), y: p * 150 });
+                gsap.set('#scroll-indicator', { opacity: 1 - (p * 4) });
+            }
+        });
+
+        gsap.fromTo('#main-content', { scale: 0.1, opacity: 0, y: -50 }, {
+            scrollTrigger: { trigger: "#main-content-wrapper", start: "top top", end: "+=150%", pin: true, scrub: 1 },
+            scale: 1, opacity: 1, y: 0, ease: "power2.out"
+        });
+
+        gsap.ticker.add(() => {
+            state.smoothX += (state.mouseX - state.smoothX) * 0.1; state.smoothY += (state.mouseY - state.smoothY) * 0.1;
+            const sx = state.smoothX * parallaxStrength, sy = state.smoothY * parallaxStrength;
+            const intensity = Math.max(Math.abs(sx), Math.abs(sy));
+
+            gsap.set(typography, { z: intensity * 800, rotateX: -sy * 45, rotateY: sx * 45, y: sy * 20, x: sx * 50 });
+            gsap.set(energyLine, { width: 200 + intensity * 1000, opacity: 0.1 + intensity * 0.9, scaleX: 1 + intensity * 2.5 });
+            const btnWrapper = document.querySelector('.cyber-btn-wrapper');
+            if (btnWrapper) gsap.set(btnWrapper, { rotateX: sy * 15, rotateY: -sx * 15, x: sx * 5, y: sy * 5 });
+
+            if (isExploding) return; 
+
+            charWrappers.forEach((wrapper) => {
+                const red = wrapper.querySelector('.char-rgb-red'), cyan = wrapper.querySelector('.char-rgb-cyan');
+                const main = wrapper.querySelector('.char-main'), frame = wrapper.querySelector('.waku-frame');
+                const shiftX = sx * 80, shiftY = sy * 80, shiftOpacity = Math.min(intensity * 1.5, 0.25);
+
+                if(red) gsap.set(red, { x: shiftX, y: shiftY, z: intensity * -100, opacity: shiftOpacity });
+                if(cyan) gsap.set(cyan, { x: -shiftX, y: -shiftY, z: intensity * 100, opacity: shiftOpacity });
+                const mainProps = { z: intensity * 400, rotateY: 0, rotateX: 0, x: 0, scale: 1 };
+                if(main) gsap.set(main, mainProps);
+                if(frame) gsap.set(frame, mainProps); 
+            });
+        });
+
+        // 3D Canvas
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000); camera.position.z = 8; 
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight); renderer.setPixelRatio(window.devicePixelRatio); container.appendChild(renderer.domElement);
+        scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+        const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.2); dirLight1.position.set(5, 10, 7); scene.add(dirLight1);
+        const dirLight2 = new THREE.DirectionalLight(0x00ffff, 0.8); dirLight2.position.set(-5, -5, -5); scene.add(dirLight2);
+
+        const palette = [0x00ffff, 0xff007f, 0xffcc00, 0x3b82f6, 0xffffff];
+        const particlesGeo = new THREE.BufferGeometry();
+        const pCount = 4000, pPos = new Float32Array(pCount * 3), pColors = new Float32Array(pCount * 3);
+        for(let i = 0; i < pCount; i++) {
+            pPos[i*3] = (Math.random() - 0.5) * 80; pPos[i*3+1] = (Math.random() - 0.5) * 80; pPos[i*3+2] = (Math.random() - 1) * 350; 
+            const color = new THREE.Color(palette[Math.floor(Math.random() * palette.length)]);
+            pColors[i*3] = color.r; pColors[i*3+1] = color.g; pColors[i*3+2] = color.b;
+        }
+        particlesGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+        particlesGeo.setAttribute('color', new THREE.BufferAttribute(pColors, 3));
+        const particlesMat = new THREE.PointsMaterial({ size: 0.18, vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending });
+        const particleMesh = new THREE.Points(particlesGeo, particlesMat); scene.add(particleMesh);
+
+        const objectConfigs = [
+            { type: 'text', name: 'Blender', text: 'B', bg: '#ea7600' }, { type: 'text', name: 'Maya', text: 'M', bg: '#0696a6' },
+            { type: 'text', name: 'Unity', text: 'U', bg: '#222c37' }, { type: 'text', name: 'Unreal', text: 'u', bg: '#111111' },
+            { type: 'text', name: 'ZBrush', text: 'Z', bg: '#333333' }, { type: 'coding' }, { type: 'idcard' }, { type: 'sync' }, { type: 'vr' }, { type: 'smartphone' }, { type: 'design' }, { type: 'bezier' }
+        ];
+
+        const objectMaterialsList = objectConfigs.map(config => {
+            const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256; const ctx = canvas.getContext('2d');
+            if (config.type === 'text') {
+                ctx.fillStyle = config.bg; ctx.fillRect(0, 0, 256, 256); ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)'; ctx.lineWidth = 12; ctx.strokeRect(10, 10, 236, 236);
+                ctx.fillStyle = '#ffffff'; ctx.font = '700 130px "Play", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(config.text, 128, 110);
+                ctx.font = '700 32px "Play", sans-serif'; ctx.fillText(config.name, 128, 200);
+            } else if (config.type === 'coding') {
+                ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 256, 256); ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, 256, 40); ctx.fillStyle = '#475569';
+                ctx.beginPath(); ctx.arc(25, 20, 8, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(50, 20, 8, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(75, 20, 8, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#38bdf8'; ctx.fillRect(30, 80, 80, 15); ctx.fillStyle = '#f472b6'; ctx.fillRect(120, 80, 60, 15); ctx.fillStyle = '#94a3b8'; ctx.fillRect(30, 120, 140, 15);
+                ctx.fillStyle = '#34d399'; ctx.fillRect(60, 160, 70, 15); ctx.fillStyle = '#fbbf24'; ctx.fillRect(140, 160, 80, 15); ctx.fillStyle = '#38bdf8'; ctx.fillRect(30, 200, 100, 15);
+            } else if (config.type === 'idcard') {
+                ctx.fillStyle = '#2563eb'; ctx.fillRect(0, 0, 256, 256); ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 12; ctx.strokeRect(12, 12, 232, 232);
+                ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(40, 70, 80, 16); ctx.fillRect(40, 115, 110, 16); ctx.fillRect(40, 160, 60, 16);
+                ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.arc(190, 100, 25, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(190, 190, 40, Math.PI, Math.PI*2); ctx.fill();
+            } else if (config.type === 'sync') {
+                ctx.fillStyle = '#7c3aed'; ctx.fillRect(0, 0, 256, 256); ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); ctx.arc(40, 40, 12, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(40, 85, 12, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(40, 130, 12, 0, Math.PI*2); ctx.fill();
+                ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+                ctx.beginPath(); ctx.moveTo(110, 100); ctx.lineTo(155, 60); ctx.lineTo(200, 100); ctx.stroke(); ctx.beginPath(); ctx.moveTo(110, 150); ctx.lineTo(155, 190); ctx.lineTo(200, 150); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(80, 140); ctx.lineTo(230, 110); ctx.stroke();
+            } else if (config.type === 'vr') {
+                ctx.fillStyle = '#4c1d95'; ctx.fillRect(0, 0, 256, 256); 
+                // Head strap
+                ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 16; 
+                ctx.beginPath(); ctx.ellipse(128, 120, 80, 50, 0, Math.PI, 0); ctx.stroke();
+                // Body
+                ctx.fillStyle = '#8b5cf6'; 
+                if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(40, 100, 176, 70, 20); ctx.fill(); } else { ctx.fillRect(40, 100, 176, 70); }
+                // Front Plate
+                ctx.fillStyle = '#1e1b4b'; 
+                if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(50, 110, 156, 50, 10); ctx.fill(); } else { ctx.fillRect(50, 110, 156, 50); }
+                // Cameras/Lenses
+                ctx.fillStyle = '#2dd4bf';
+                ctx.beginPath(); ctx.arc(80, 135, 10, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(176, 135, 10, 0, Math.PI*2); ctx.fill();
+            } else if (config.type === 'smartphone') {
+                ctx.fillStyle = '#0f766e'; ctx.fillRect(0, 0, 256, 256);
+                // Phone Body
+                ctx.fillStyle = '#111827'; 
+                if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(70, 30, 116, 196, 16); ctx.fill(); } else { ctx.fillRect(70, 30, 116, 196); }
+                // Screen
+                ctx.fillStyle = '#1f2937'; ctx.fillRect(76, 50, 104, 156);
+                // Speaker/Camera notch
+                ctx.fillStyle = '#111827'; 
+                if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(110, 50, 36, 12, 6); ctx.fill(); } else { ctx.fillRect(110, 50, 36, 12); }
+                // Screen Content
+                ctx.fillStyle = '#38bdf8'; 
+                if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(86, 70, 84, 40, 8); ctx.fill(); } else { ctx.fillRect(86, 70, 84, 40); }
+                ctx.fillStyle = '#f472b6'; 
+                if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(86, 120, 38, 38, 8); ctx.fill(); } else { ctx.fillRect(86, 120, 38, 38); }
+                ctx.fillStyle = '#a78bfa'; 
+                if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(132, 120, 38, 38, 8); ctx.fill(); } else { ctx.fillRect(132, 120, 38, 38); }
+            } else if (config.type === 'design') {
+                ctx.fillStyle = '#6366f1'; ctx.fillRect(0, 0, 256, 256); ctx.fillStyle = '#4338ca'; ctx.fillRect(0, 0, 256, 40); ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(0, 40, 50, 216);
+                ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(15, 60, 20, 20); ctx.fillRect(15, 100, 20, 20); ctx.fillRect(15, 140, 20, 20);
+                ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(70, 60, 166, 176); ctx.fillStyle = '#f472b6'; ctx.font = '700 90px "Play", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Aa', 153, 155);
+                ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 3; ctx.strokeRect(95, 95, 116, 116); ctx.fillStyle = '#00ffff'; ctx.fillRect(90, 90, 10, 10); ctx.fillRect(206, 90, 10, 10); ctx.fillRect(90, 206, 10, 10); ctx.fillRect(206, 206, 10, 10);
+            } else if (config.type === 'bezier') {
+                ctx.fillStyle = '#050510'; ctx.fillRect(0, 0, 256, 256); const grd = ctx.createLinearGradient(40, 40, 220, 220); grd.addColorStop(0, '#00ffff'); grd.addColorStop(1, '#3b82f6');
+                ctx.fillStyle = grd; ctx.beginPath(); ctx.moveTo(90, 90); ctx.bezierCurveTo(170, 20, 240, 100, 180, 190); ctx.bezierCurveTo(140, 260, 30, 190, 90, 90); ctx.fill();
+                ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(90, 90); ctx.lineTo(30, 40); ctx.stroke(); ctx.beginPath(); ctx.moveTo(180, 190); ctx.lineTo(240, 230); ctx.stroke();
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(84, 84, 12, 12); ctx.fillRect(174, 184, 12, 12); ctx.fillStyle = '#00ffff'; ctx.fillRect(24, 34, 12, 12); ctx.fillRect(234, 224, 12, 12);
+            }
+            const texture = new THREE.CanvasTexture(canvas); const faceMat = new THREE.MeshPhongMaterial({ map: texture, transparent: true, opacity: 0.8 });
+            let sideColor = config.bg || (config.type==='coding'?'#0f172a':config.type==='idcard'?'#2563eb':config.type==='sync'?'#7c3aed':config.type==='vr'?'#4c1d95':config.type==='design'?'#6366f1':config.type==='smartphone'?'#0f766e':'#050510');
+            const sideMat = new THREE.MeshPhongMaterial({ color: sideColor, transparent: true, opacity: 0.8 });
+            return [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat];
+        });
+
+        const floatingObjects = [];
+        for(let i = 0; i < 70; i++) { 
+            const type = Math.random(); let geo, mat;
+            if (type < 0.6) { 
+                geo = new THREE.BoxGeometry(2.6, 2.6, 0.1); const baseMats = objectMaterialsList[Math.floor(Math.random() * objectMaterialsList.length)]; mat = baseMats.map(m => m.clone());
+            } else {
+                if(type < 0.6) geo = new THREE.TetrahedronGeometry(Math.random() * 1.5 + 0.8); else geo = new THREE.BoxGeometry(1.5, 1.5, 1.5);
+                mat = new THREE.MeshPhongMaterial({ color: palette[Math.floor(Math.random() * palette.length)], transparent: true, opacity: 0.7 });
+            }
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set((Math.random()-0.5)*70, (Math.random()-0.5)*70, 8-Math.random()*300);
+            mesh.userData = { vz: Math.random()*0.2+0.05, rx: Math.random()*0.02, ry: Math.random()*0.02, rz: Math.random()*0.02 };
+            scene.add(mesh); floatingObjects.push(mesh);
+        }
+
+        let explosions = [], shakeIntensity = 0;
+
+        function createExplosion() {
+            shakeIntensity = 0.8; 
+            for(let i = 0; i < 200; i++) {
+                const type = Math.random(); let geo, mat;
+                if (type < 0.3) { geo = new THREE.BoxGeometry(1.0, 1.0, 0.05); mat = objectMaterialsList[Math.floor(Math.random() * objectMaterialsList.length)].map(m => m.clone()); } 
+                else { geo = new THREE.OctahedronGeometry(Math.random()*0.6+0.2); mat = new THREE.MeshPhongMaterial({ color: palette[Math.floor(Math.random()*palette.length)], transparent: true, opacity: 1 }); }
+                const mesh = new THREE.Mesh(geo, mat); mesh.position.set((Math.random()-0.5)*2, (Math.random()-0.5)*2, camera.position.z-8);
+                const velocity = new THREE.Vector3((Math.random()-0.5)*1.0, (Math.random()-0.5)*1.0, (Math.random()-0.1)*1.5);
+                scene.add(mesh); explosions.push({ mesh, velocity, rotSpeed: new THREE.Vector3(Math.random()*0.5, Math.random()*0.5, Math.random()*0.5), life: 3.0 });
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            let shakeX = 0, shakeY = 0;
+            if (shakeIntensity > 0) { shakeX = (Math.random()-0.5)*shakeIntensity; shakeY = (Math.random()-0.5)*shakeIntensity; shakeIntensity *= 0.9; if (shakeIntensity < 0.01) shakeIntensity = 0; }
+            camera.position.x += ((targetCameraX * 2) * parallaxStrength - camera.position.x) * 0.05;
+            camera.position.y += ((targetCameraY * 2) * parallaxStrength - camera.position.y) * 0.05;
+            camera.position.z += (targetCameraZ - camera.position.z) * 0.05;
+            
+            const origPos = camera.position.clone(); camera.position.x += shakeX; camera.position.y += shakeY; camera.lookAt(new THREE.Vector3(0, 0, camera.position.z - 100)); camera.position.copy(origPos);
+
+            const positions = particleMesh.geometry.attributes.position.array;
+            for(let i = 2; i < pCount * 3; i += 3) { positions[i] += 0.4; if(positions[i] > camera.position.z + 10) positions[i] = camera.position.z - 350; }
+            particleMesh.geometry.attributes.position.needsUpdate = true;
+
+            floatingObjects.forEach(obj => { obj.position.z += obj.userData.vz; obj.rotation.x += obj.userData.rx; obj.rotation.y += obj.userData.ry; if (obj.position.z > camera.position.z + 5) obj.position.z = camera.position.z - 300; });
+
+            for(let i = explosions.length - 1; i >= 0; i--) {
+                let p = explosions[i]; p.mesh.position.add(p.velocity); p.life -= 0.02;
+                if(p.life < 1.0) { if (Array.isArray(p.mesh.material)) p.mesh.material.forEach(m => m.opacity = p.life); else p.mesh.material.opacity = p.life; }
+                if(p.life <= 0) { scene.remove(p.mesh); explosions.splice(i, 1); }
+            }
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // Explosion Interaction
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isExploding) return;
+            isExploding = true;
+            createExplosion();
+            
+            gsap.to(globalHeader, { y: -100, opacity: 0, duration: 0.3 });
+            gsap.to(btn, { opacity: 0, scale: 0.8, duration: 0.3, pointerEvents: 'none' });
+            gsap.to(energyLine, { scaleX: 3, opacity: 0, duration: 1.7, ease: "power3.out" }); 
+            gsap.to(subtextContainer, { y: -300 - Math.random()*200, opacity: 1, duration: 1.7, ease: "power3.out" });
+            gsap.to(englishSubtext, { y: 300 + Math.random()*200, opacity: 1, duration: 1.7, ease: "power3.out" });
+
+            charWrappers.forEach((wrapper, i) => {
+                const main = wrapper.querySelector('.char-main');
+                const red = wrapper.querySelector('.char-rgb-red');
+                const cyan = wrapper.querySelector('.char-rgb-cyan');
+                const frame = wrapper.querySelector('.waku-frame');
+
+                // SVGモードでの発光強化
+                if (main && i === 5) { // '枠'は index=5 (サブテキスト5文字の後)
+                    main.style.filter = 'drop-shadow(0 0 40px #ff007f) drop-shadow(0 0 80px #ff007f)';
+                } else if (main && main.classList.contains('char-main-text') && i === 5) { // テキストモードでの発光強化
+                    main.style.textShadow = '0 0 40px #ff007f, 0 0 80px #ff007f';
+                    main.style.webkitTextFillColor = '#ff007f';
+                }
+                
+                const targets = [main, red, cyan].filter(el => el);
+                gsap.to(targets, {
+                    x: (Math.random()-0.5)*600, y: (Math.random()-0.5)*400, z: (Math.random()-0.5)*500,
+                    rotateX: (Math.random()-0.5)*60, rotateY: (Math.random()-0.5)*60, rotateZ: (Math.random()-0.5)*40,
+                    scale: 0.8+Math.random()*1.5, opacity: 1, duration: 1.7, ease: "power3.out" 
+                });
+                if (frame) gsap.to(frame, { x: (Math.random()-0.5)*1500, y: (Math.random()-0.5)*1500, opacity: 0, duration: 1.7, ease: "power3.out" });
+            });
+            setTimeout(resetExplosion, 1750);
+        });
+
+        const resetExplosion = () => {
+            charWrappers.forEach((wrapper, i) => {
+                const main = wrapper.querySelector('.char-main');
+                const red = wrapper.querySelector('.char-rgb-red');
+                const cyan = wrapper.querySelector('.char-rgb-cyan');
+                const frame = wrapper.querySelector('.waku-frame');
+                
+                if (main && i === 5) { 
+                    main.style.filter = 'drop-shadow(0 0 25px #00ffff)'; 
+                } else if (main && main.classList.contains('char-main-text') && i === 5) {
+                    main.style.textShadow = ''; main.style.webkitTextFillColor = '';
+                }
+                
+                const targets = [main, red, cyan].filter(el => el);
+                gsap.to(targets, {
+                    x: 0, y: 0, z: 0, rotateX: 0, rotateY: 0, rotateZ: 0, scale: 1, opacity: 1, duration: 0.8, ease: "power3.inOut",
+                    onComplete: () => {
+                        if(i === charWrappers.length - 1) {
+                            state.smoothX = state.mouseX; state.smoothY = state.mouseY;
+                            isExploding = false; 
+                            gsap.to(btn, { opacity: 1, scale: 1, duration: 0.5, pointerEvents: 'auto' });
+                            gsap.to(globalHeader, { y: 0, opacity: 1, duration: 0.8, ease: "power3.inOut" });
+                        }
+                    }
+                });
+                if (frame) gsap.to(frame, { x: 0, y: 0, z: 0, opacity: 1, duration: 0.8, ease: "power3.inOut" });
+            });
+            gsap.to(subtextContainer, { y: 0, opacity: 1, duration: 0.8, ease: "power3.inOut" });
+            gsap.to(englishSubtext, { x: 0, y: 0, opacity: 1, duration: 0.8, ease: "power3.inOut" });
+            gsap.to(energyLine, { scaleX: 1, opacity: 0.1, duration: 0.8, ease: "power3.inOut" });
+        };
+    </script>
+</body>
+</html>
